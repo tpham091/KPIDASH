@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NFI Raw Import KPI Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --navy: #1f3a54;
+      --navy-2: #142a40;
+      --red: #ed1c24;
+      --bg: #eef3f8;
+      --card: #ffffff;
+      --line: #cfdbe7;
+      --muted: #657386;
+      --text: #172331;
+      --green: #1f8f5f;
+      --yellow: #b7791f;
+      --orange: #c05621;
+      --bad: #c53030;
+      --blue: #2b6cb0;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Segoe UI, Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      font-size: 14px;
+    }
+
+    header {
+      margin: 10px;
+      padding: 14px 18px;
+      border-radius: 8px;
+      background: var(--navy);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(15, 31, 48, .18);
+    }
+
+    .brand { display: flex; gap: 14px; align-items: center; }
+    .mark {
+      width: 88px;
+      height: 38px;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--red);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: .5px;
+    }
+    h1 { margin: 0; font-size: 22px; line-height: 1.1; }
+    .subtitle { color: #c8d6e4; margin-top: 3px; font-size: 13px; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+
+    button, input, select {
+      font: inherit;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+    }
+    button {
+      cursor: pointer;
+      font-weight: 700;
+      padding: 9px 13px;
+    }
+    .primary { background: var(--red); color: #fff; border-color: var(--red); }
+    .dark { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .ghost { background: #f8fafc; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    main {
+      padding: 0 10px 16px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid #e1e9f1;
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(15, 31, 48, .06);
+    }
+
+    .drop {
+      border: 2px dashed #9fb4ca;
+      border-radius: 8px;
+      padding: 18px;
+      background: #f8fbff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 86px;
+    }
+    .drop.drag { border-color: var(--red); background: #fff5f5; }
+    .drop-title { font-weight: 900; font-size: 17px; }
+    .drop-sub { color: var(--muted); margin-top: 5px; line-height: 1.35; }
+    .file-input { display: none; }
+    .choose-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(130px, 1fr));
+      gap: 8px;
+      align-items: end;
+    }
+    label { display: block; font-size: 11px; font-weight: 900; color: #53657a; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+    input, select { width: 100%; padding: 9px 10px; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(130px, 1fr));
+      gap: 8px;
+    }
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 11px;
+      min-height: 86px;
+      background: linear-gradient(180deg, #fff, #f8fbff);
+    }
+    .metric .label { color: var(--muted); font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; }
+    .metric .value { font-size: 24px; font-weight: 900; margin-top: 8px; }
+    .metric .note { color: var(--muted); font-size: 12px; margin-top: 5px; }
+    .metric.good .value { color: var(--green); }
+    .metric.warn .value { color: var(--yellow); }
+    .metric.bad .value { color: var(--bad); }
+    .metric.blue .value { color: var(--blue); }
+
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .chart h3, .table-card h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 44px;
+      gap: 8px;
+      align-items: center;
+      margin: 8px 0;
+      font-size: 12px;
+    }
+    .bar-track { height: 16px; border-radius: 999px; background: #e8eef5; overflow: hidden; }
+    .bar { height: 100%; background: var(--blue); border-radius: inherit; min-width: 3px; }
+    .bar.green { background: var(--green); }
+    .bar.yellow { background: var(--yellow); }
+    .bar.bad { background: var(--bad); }
+
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab {
+      background: #e8eef5;
+      color: #30465e;
+      border-color: #d4dfeb;
+      padding: 8px 12px;
+    }
+    .tab.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    .table-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin: 8px 0 10px;
+    }
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      max-height: 52vh;
+      background: #fff;
+    }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #dfe8f1;
+      color: #4a5f75;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      cursor: pointer;
+    }
+    tr:nth-child(even) td { background: #fafcff; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 900;
+      border: 1px solid;
+      text-transform: uppercase;
+    }
+    .badge.green { color: #11623f; background: #e6f6ef; border-color: #a6dec6; }
+    .badge.yellow { color: #7a4a00; background: #fff8dc; border-color: #f2d38a; }
+    .badge.red { color: #9b1c1c; background: #fff0f0; border-color: #f3b2b2; }
+    .badge.blue { color: #1d4f8f; background: #ebf4ff; border-color: #b7d3f3; }
+    .badge.gray { color: #53657a; background: #eef2f6; border-color: #cfdbe7; }
+    .small { color: var(--muted); font-size: 12px; }
+
+    @media (max-width: 1300px) {
+      .metrics { grid-template-columns: repeat(4, 1fr); }
+      .charts { grid-template-columns: repeat(2, 1fr); }
+      .toolbar { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 760px) {
+      header, .drop, .table-actions { flex-direction: column; align-items: stretch; }
+      .metrics, .charts, .toolbar { grid-template-columns: 1fr; }
+      .header-actions { justify-content: flex-start; flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="mark">NFI</div>
+      <div>
+        <h1>Raw Import KPI Dashboard</h1>
+        <div class="subtitle">Drop report exports here to calculate store shipment and backhaul performance.</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="ghost" id="exportSummaryBtn">Export KPI CSV</button>
+      <button class="ghost" id="clearBtn">Clear Data</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="drop" id="dropZone">
+        <div>
+          <div class="drop-title">Drop raw report files or folders here</div>
+          <div class="drop-sub">Supports CSV, TSV, TXT, XLS, XLSX, and HTML-based XLS reports. All parsing is local in this browser file.</div>
+        </div>
+        <div class="choose-row">
+          <button class="dark" id="chooseFiles">Choose Files</button>
+          <button class="ghost" id="chooseFolder">Choose Folder</button>
+          <input class="file-input" id="fileInput" type="file" multiple accept=".csv,.tsv,.txt,.xls,.xlsx,.html,.htm">
+          <input class="file-input" id="folderInput" type="file" webkitdirectory multiple>
+        </div>
+      </div>
+      <div class="small" id="importStatus" style="margin-top:10px;">No files loaded yet.</div>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <div>
+          <label for="fromDate">From Pickup Date</label>
+          <input type="date" id="fromDate">
+        </div>
+        <div>
+          <label for="toDate">To Pickup Date</label>
+          <input type="date" id="toDate">
+        </div>
+        <div>
+          <label for="commodityFilter">Commodity</label>
+          <select id="commodityFilter"><option value="">All commodities</option></select>
+        </div>
+        <div>
+          <label for="typeFilter">Shipment Type</label>
+          <select id="typeFilter">
+            <option value="">Stores and backhauls</option>
+            <option value="store">Store shipments</option>
+            <option value="backhaul">Backhauls</option>
+          </select>
+        </div>
+        <div>
+          <label for="statusFilter">Status</label>
+          <select id="statusFilter">
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="completed">Completed</option>
+            <option value="late">Late or NLT miss</option>
+            <option value="missing">Missing data</option>
+          </select>
+        </div>
+        <div>
+          <label for="searchBox">Search</label>
+          <input id="searchBox" placeholder="CS#, trailer, driver, city...">
+        </div>
+      </div>
+    </section>
+
+    <section class="metrics" id="metrics"></section>
+
+    <section class="charts">
+      <div class="panel chart">
+        <h3>Current State Mix</h3>
+        <div id="statusChart"></div>
+      </div>
+      <div class="panel chart">
+        <h3>Loads By Commodity</h3>
+        <div id="commodityChart"></div>
+      </div>
+      <div class="panel chart">
+        <h3>Departure Delay Buckets</h3>
+        <div id="delayChart"></div>
+      </div>
+      <div class="panel chart">
+        <h3>NLT Misses By Commodity</h3>
+        <div id="nltChart"></div>
+      </div>
+    </section>
+
+    <section class="panel table-card">
+      <div class="tabs">
+        <button class="tab active" data-tab="shipments">Store Shipments</button>
+        <button class="tab" data-tab="nlt">NLT Misses</button>
+        <button class="tab" data-tab="backhauls">Backhauls</button>
+        <button class="tab" data-tab="quality">Data Quality</button>
+        <button class="tab" data-tab="files">Files Loaded</button>
+      </div>
+      <div class="table-actions">
+        <div>
+          <h3 id="tableTitle">Store Shipments</h3>
+          <div class="small" id="tableNote">Click any header to sort. Filters above apply to KPI cards, charts, and tables.</div>
+        </div>
+        <button class="ghost" id="exportTableBtn">Export Current Table CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table id="dataTable"></table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const WSHE_TO_COMMODITY = {
+      W7301: '703', W2301: '203', W7701: '707', W7501: '705', W2501: '205',
+      W4401: '404', W2601: '206', W4301: '403', W0701: '227', W5701: '507',
+      W4501: '405'
+    };
+
+    const state = {
+      files: [],
+      storeShipments: new Map(),
+      backhauls: new Map(),
+      nltLookup: new Map(),
+      activeTab: 'shipments',
+      sort: { key: '', dir: 1 }
+    };
+
+    const el = id => document.getElementById(id);
+    const norm = value => String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const clean = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+    const isBlank = value => clean(value) === '';
+    const upper = value => clean(value).toUpperCase();
+
+    function get(row, names) {
+      for (const name of names) {
+        const key = norm(name);
+        if (row[key] !== undefined && !isBlank(row[key])) return row[key];
+      }
+      return '';
+    }
+
+    function normalizeCs(value) {
+      const text = upper(value);
+      const match = text.match(/CS\s*#?\s*(\d+)/) || text.match(/\b(\d{7,})\b/);
+      return match ? 'CS' + match[1] : '';
+    }
+
+    function extractWarehouse(value) {
+      const text = upper(value);
+      const w = text.match(/\bW(\d{2})0?1\b/);
+      if (w) {
+        const code = 'W' + w[1] + '01';
+        if (WSHE_TO_COMMODITY[code]) return WSHE_TO_COMMODITY[code];
+      }
+      const code = text.match(/\b(201|203|204|205|206|227|403|404|405|406|407|507|703|705|706|707|807)\b/);
+      return code ? code[1] : '';
+    }
+
+    function extractCorp(value) {
+      const text = upper(value);
+      if (text.includes('MID CITIES')) return '819';
+      if (text.includes('ALLIANCE') || text.includes('HERTIAGE') || text.includes('HERITAGE')) return '801';
+      const corp = text.match(/CORP\s*#?\s*(\d{1,4})/);
+      if (corp) return String(Number(corp[1]));
+      const store = text.match(/\bS0*(\d{1,4})\b/);
+      if (store) return String(Number(store[1]));
+      return '';
+    }
+
+    function excelDate(serial) {
+      const n = Number(serial);
+      if (!Number.isFinite(n)) return null;
+      const ms = Math.round((n - 25569) * 86400 * 1000);
+      return new Date(ms);
+    }
+
+    function parseDate(value) {
+      if (value instanceof Date && !isNaN(value)) return value;
+      if (typeof value === 'number') return excelDate(value);
+      let text = clean(value);
+      if (!text) return null;
+      if (/^\d+(\.\d+)?$/.test(text) && Number(text) > 25000) return excelDate(text);
+      text = text.replace(/\b(CDT|CST|MDT|MST|EDT|EST|PDT|PST)\b/gi, '').trim();
+      const ampm = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+      if (ampm) {
+        let [, mo, da, yr, hh, mm, ap] = ampm;
+        let y = Number(yr); if (y < 100) y += 2000;
+        let h = Number(hh);
+        if (ap) {
+          ap = ap.toUpperCase();
+          if (ap === 'PM' && h < 12) h += 12;
+          if (ap === 'AM' && h === 12) h = 0;
+        }
+        return new Date(y, Number(mo) - 1, Number(da), h, Number(mm));
+      }
+      const d = new Date(text);
+      return isNaN(d) ? null : d;
+    }
+
+    function dateOnlyKey(date) {
+      if (!date) return '';
+      return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    }
+
+    function fmtDateTime(value) {
+      const d = parseDate(value);
+      if (!d) return '';
+      return d.toLocaleString([], { month:'2-digit', day:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+    }
+
+    function fmtTime(value) {
+      const d = parseDate(value);
+      if (!d) return '';
+      return d.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+    }
+
+    function parseNltTime(value) {
+      const raw = clean(value);
+      if (!raw) return '';
+      if (/^\d+(\.\d+)?$/.test(raw) && Number(raw) < 1) {
+        const mins = Math.round(Number(raw) * 1440);
+        return `${String(Math.floor(mins / 60)).padStart(2,'0')}:${String(mins % 60).padStart(2,'0')}`;
+      }
+      const digits = raw.replace(/\D/g, '');
+      if (!digits) return '';
+      const padded = digits.padStart(4, '0').slice(-4);
+      let hh = Number(padded.slice(0, 2));
+      const mm = Number(padded.slice(2));
+      if (hh === 24) hh = 0;
+      if (hh > 24 || mm > 59) return '';
+      return `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+    }
+
+    function minutesBetween(a, b) {
+      const da = parseDate(a), db = parseDate(b);
+      if (!da || !db) return null;
+      return Math.round((db - da) / 60000);
+    }
+
+    function duration(mins) {
+      if (mins === null || mins === undefined || !Number.isFinite(mins)) return '';
+      const sign = mins < 0 ? '-' : '';
+      const abs = Math.abs(mins);
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      return h ? `${sign}${h}h ${m}m` : `${sign}${m}m`;
+    }
+
+    function badge(text, kind) {
+      return `<span class="badge ${kind || 'gray'}">${escapeHtml(text || '')}</span>`;
+    }
+
+    function escapeHtml(value) {
+      return clean(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function ensureStore(cs) {
+      if (!state.storeShipments.has(cs)) {
+        state.storeShipments.set(cs, {
+          type: 'store', cs, commodity: '', pickupStart: '', deliveryStart: '', gateOut: '',
+          currentState: '', trailer: '', currentZone: '', consignee: '', driver: '', truck: '',
+          assignedEquipment: '', status: '', completedAt: '', stops: [], sourceFiles: new Set()
+        });
+      }
+      return state.storeShipments.get(cs);
+    }
+
+    function ensureBackhaul(load) {
+      if (!state.backhauls.has(load)) {
+        state.backhauls.set(load, {
+          type: 'backhaul', cs: load, pickupStart: '', deliveryStart: '', origin: '', destination: '',
+          status: '', assignedEquipment: '', trailer: '', truck: '', driver: '', stops: [], sourceFiles: new Set()
+        });
+      }
+      return state.backhauls.get(load);
+    }
+
+    async function readRows(file) {
+      const name = file.name.toLowerCase();
+      if (!window.XLSX) throw new Error('SheetJS library did not load');
+      if (name.endsWith('.csv') || name.endsWith('.tsv') || name.endsWith('.txt')) {
+        return parseDelimited(await file.text());
+      }
+      try {
+        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+      } catch (err) {
+        const text = await file.text();
+        if (/<table/i.test(text)) return parseHtmlTable(text);
+        return parseDelimited(text);
+      }
+    }
+
+    function parseDelimited(text) {
+      const sample = text.slice(0, 2000);
+      const delim = sample.includes('\t') ? '\t' : ',';
+      const rows = [];
+      let row = [], cell = '', quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (ch === '"' && quoted && next === '"') { cell += '"'; i++; continue; }
+        if (ch === '"') { quoted = !quoted; continue; }
+        if (!quoted && ch === delim) { row.push(cell); cell = ''; continue; }
+        if (!quoted && (ch === '\n' || ch === '\r')) {
+          if (ch === '\r' && next === '\n') i++;
+          row.push(cell); rows.push(row); row = []; cell = ''; continue;
+        }
+        cell += ch;
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      return rows;
+    }
+
+    function parseHtmlTable(html) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      return [...doc.querySelectorAll('tr')].map(tr => [...tr.children].map(td => td.textContent.trim()));
+    }
+
+    function findHeaderIndex(rows) {
+      let best = 0, bestScore = -1;
+      rows.slice(0, 30).forEach((row, i) => {
+        const joined = row.map(norm).join('|');
+        const keys = ['shipment','shipmentid','loadnumber','originfacility','pickupstart','warehousecode','trailernumber','trailer','stoptype','corp','wshe','asset','address','contacted'];
+        const score = keys.reduce((sum, key) => sum + (joined.includes(key) ? 1 : 0), 0);
+        if (score > bestScore) { best = i; bestScore = score; }
+      });
+      return best;
+    }
+
+    function objectRows(rows) {
+      const headerIndex = findHeaderIndex(rows);
+      const headers = rows[headerIndex].map(norm);
+      return rows.slice(headerIndex + 1).map(raw => {
+        const obj = {};
+        headers.forEach((h, i) => { if (h) obj[h] = raw[i] ?? ''; });
+        obj.__raw = raw;
+        return obj;
+      }).filter(row => Object.keys(row).some(k => k !== '__raw' && !isBlank(row[k])));
+    }
+
+    function classify(headers, fileName) {
+      const h = headers.join(' ');
+      const f = fileName.toLowerCase();
+      if (h.includes('corp') && h.includes('wshe') && h.includes('nlt')) return 'nlt';
+      if (h.includes('asset') && h.includes('address') && (h.includes('geofence') || f.includes('cooltrax'))) return 'cooltrax';
+      if (h.includes('hebc') && h.includes('contacted') && (h.includes('nfitruck') || h.includes('driverboard'))) return 'driverBoard';
+      if (h.includes('warehousecode') || (h.includes('shipmentid') && (h.includes('gateouttime') || h.includes('currentstate') || h.includes('trailernumber')))) return 'outbound';
+      if (h.includes('originfacility') && h.includes('pickupstart') && h.includes('destinationfacility')) {
+        return f.includes('west') || h.includes('assignedequipment') && !f.includes('daily store') ? 'shipmentCsv' : 'shipmentCsv';
+      }
+      if (h.includes('loadnumber') && h.includes('stoptype')) return 'carrierLoads';
+      return 'unknown';
+    }
+
+    async function importFiles(files) {
+      const list = [...files].filter(file => /\.(csv|tsv|txt|xls|xlsx|html|htm)$/i.test(file.name));
+      if (!list.length) return;
+      el('importStatus').textContent = `Reading ${list.length} file(s)...`;
+      for (const file of list) {
+        try {
+          const rows = await readRows(file);
+          const objects = objectRows(rows);
+          const headers = objects.length ? Object.keys(objects[0]).filter(k => k !== '__raw') : [];
+          const type = classify(headers, file.name);
+          const count = routeRows(type, objects, file.name);
+          state.files.push({ name: file.name, type, rows: objects.length, applied: count });
+        } catch (err) {
+          state.files.push({ name: file.name, type: 'error', rows: 0, applied: 0, error: err.message });
+        }
+      }
+      refresh();
+    }
+
+    function routeRows(type, rows, fileName) {
+      if (type === 'nlt') return importNlt(rows);
+      if (type === 'outbound') return importOutbound(rows, fileName);
+      if (type === 'carrierLoads') return importCarrierLoads(rows, fileName);
+      if (type === 'driverBoard') return importDriverBoard(rows, fileName);
+      if (type === 'cooltrax') return importCooltrax(rows, fileName);
+      if (type === 'shipmentCsv') return importShipmentCsv(rows, fileName);
+      return 0;
+    }
+
+    function importNlt(rows) {
+      let applied = 0;
+      rows.forEach(row => {
+        const corp = String(Number(get(row, ['CORP#', 'Corp', 'Corp #'])) || '');
+        const whse = extractWarehouse(get(row, ['WSHE #', 'WSHE', 'Warehouse', 'Warehouse Code']));
+        const nlt = parseNltTime(get(row, ['NLT', 'Delivery By Time', 'TNLT']));
+        if (!corp || !whse || !nlt) return;
+        if (!state.nltLookup.has(corp)) state.nltLookup.set(corp, {});
+        state.nltLookup.get(corp)[whse] = nlt;
+        applied++;
+      });
+      return applied;
+    }
+
+    function importShipmentCsv(rows, fileName) {
+      let applied = 0;
+      rows.forEach(row => {
+        const cs = normalizeCs(get(row, ['Shipment', 'Load Number', 'HEB CS#']));
+        if (!cs) return;
+        const origin = get(row, ['Origin Facility']);
+        const destinationFacility = get(row, ['Destination Facility']);
+        const status = upper(get(row, ['Status']));
+        const isStore = /^S0*\d+/i.test(clean(destinationFacility)) || /daily store|store runs|completed store/i.test(fileName);
+        const target = isStore ? ensureStore(cs) : ensureBackhaul(cs);
+        target.sourceFiles.add(fileName);
+        target.pickupStart ||= get(row, ['Pickup Start']);
+        target.deliveryStart ||= get(row, ['Delivery Start']);
+        target.assignedEquipment ||= get(row, ['Assigned Equipment']);
+        target.status = status || target.status;
+        if (isStore) {
+          target.commodity ||= extractWarehouse(origin);
+          target.consignee ||= [destinationFacility, get(row, ['Destination City'])].filter(Boolean).join(' ');
+          if (/DELIVERED|COMPLETE/.test(status)) target.completedAt ||= target.deliveryStart || target.pickupStart;
+        } else {
+          target.origin ||= [origin, get(row, ['Origin City']), get(row, ['Origin State/Prov'])].filter(Boolean).join(', ');
+          target.destination ||= [destinationFacility, get(row, ['Destination City']), get(row, ['Destination State/Prov'])].filter(Boolean).join(', ');
+        }
+        applied++;
+      });
+      return applied;
+    }
+
+    function importOutbound(rows, fileName) {
+      let applied = 0;
+      rows.forEach(row => {
+        const cs = normalizeCs(get(row, ['Shipment ID', 'Shipment']));
+        if (!cs) return;
+        const rec = ensureStore(cs);
+        rec.sourceFiles.add(fileName);
+        rec.commodity ||= extractWarehouse(get(row, ['Warehouse Code']));
+        rec.trailer ||= get(row, ['Trailer #', 'Trailer Number']);
+        rec.currentState = upper(get(row, ['Current State'])) || rec.currentState;
+        rec.currentZone ||= get(row, ['Current Zone']);
+        rec.gateOut ||= get(row, ['Gate Out Time']);
+        if (rec.gateOut && !/DEPART/.test(rec.currentState)) rec.currentState = 'DEPARTED';
+        applied++;
+      });
+      return applied;
+    }
+
+    function importCarrierLoads(rows, fileName) {
+      let applied = 0;
+      const byLoad = new Map();
+      rows.forEach(row => {
+        const cs = normalizeCs(get(row, ['Load Number', 'Shipment', 'Ref #', 'Reference Number']));
+        if (!cs) return;
+        if (!byLoad.has(cs)) byLoad.set(cs, []);
+        byLoad.get(cs).push(row);
+      });
+      byLoad.forEach((loadRows, cs) => {
+        const hasStoreDelivery = loadRows.some(r => /DELIVERY/i.test(clean(get(r, ['Stop Type']))) && /(S0*\d+|CORP|HEB|STORE)/i.test(clean(get(r, ['Ship To', 'Stop Name', 'Destination Facility']))));
+        const looksBackhaul = !hasStoreDelivery && loadRows.some(r => /PICKUP|DELIVERY/i.test(clean(get(r, ['Stop Type']))));
+        const rec = looksBackhaul && !state.storeShipments.has(cs) ? ensureBackhaul(cs) : ensureStore(cs);
+        rec.sourceFiles.add(fileName);
+        rec.stops = mergeStops(rec.stops, loadRows.map(row => stopFromCarrier(row)).filter(Boolean));
+        const first = loadRows[0] || {};
+        rec.truck ||= get(first, ['Truck Number', 'NFI Truck#', 'TRK #']);
+        rec.driver ||= get(first, ['Driver Name', 'Driver']);
+        rec.status = upper(get(first, ['Load Status', 'Status'])) || rec.status;
+        if (/DELIVERED|COMPLETE/.test(rec.status)) rec.completedAt ||= rec.deliveryStart || rec.stops.at(-1)?.departure || rec.stops.at(-1)?.arrival || '';
+        applied += loadRows.length;
+      });
+      return applied;
+    }
+
+    function stopFromCarrier(row) {
+      const type = upper(get(row, ['Stop Type']));
+      const company = get(row, ['Ship To', 'Stop Name', 'Company Name', 'Destination Facility']);
+      if (!company && !type) return null;
+      return {
+        type,
+        company,
+        city: get(row, ['City', 'Stop City', 'Destination City']),
+        state: get(row, ['State', 'State/Prov', 'Stop State']),
+        appointment: get(row, ['Appointment Time', 'Appointment', 'Scheduled ETA', 'Earliest Date']),
+        arrival: get(row, ['Geofence Entry Time', 'Arrival Date', 'Arrive Time']),
+        departure: get(row, ['Geofence Exit Time', 'Departure Date', 'Depart Time']),
+        status: upper(get(row, ['Stop Status', 'Load Status', 'Status'])),
+        carrierEta: get(row, ['Carrier ETA', 'ETA']),
+        corp: extractCorp(company)
+      };
+    }
+
+    function mergeStops(existing, incoming) {
+      const map = new Map();
+      [...existing, ...incoming].forEach(stop => {
+        const key = [upper(stop.company), dateOnlyKey(parseDate(stop.appointment)), upper(stop.type)].join('|');
+        const prev = map.get(key) || {};
+        map.set(key, { ...prev, ...Object.fromEntries(Object.entries(stop).filter(([,v]) => !isBlank(v))) });
+      });
+      return [...map.values()].sort((a, b) => (parseDate(a.appointment) || 0) - (parseDate(b.appointment) || 0));
+    }
+
+    function importDriverBoard(rows, fileName) {
+      let applied = 0;
+      rows.forEach(row => {
+        const cs = normalizeCs(get(row, ['HEB CS#', 'CS#', 'Shipment']));
+        const contacted = upper(get(row, ['Contacted?', 'Contacted']));
+        if (!cs || contacted !== 'LOAD CONFIRMED') return;
+        const rec = ensureStore(cs);
+        rec.sourceFiles.add(fileName);
+        rec.driver = get(row, ['561 Driver Board', '561 Driverboard', 'Driver Name']) || rec.driver;
+        rec.truck = get(row, ['NFI Truck#', 'NFI TRUCK#', 'TRK #', 'Truck #']) || rec.truck;
+        applied++;
+      });
+      return applied;
+    }
+
+    function importCooltrax(rows, fileName) {
+      let applied = 0;
+      rows.forEach(row => {
+        const asset = clean(get(row, ['Asset', 'Trailer', 'Trailer #']));
+        const first4 = (asset.match(/\d{4}/) || [''])[0];
+        const address = get(row, ['Address', 'Current Address', 'Location']);
+        const cityState = cooltraxCityState(address, get(row, ['State']));
+        if (!first4 || !cityState) return;
+        for (const rec of state.storeShipments.values()) {
+          const trl = clean(rec.trailer);
+          if (!trl.includes(first4)) continue;
+          if (!/DEPART|TRANSIT/.test(upper(rec.currentState || rec.status))) continue;
+          rec.lastLocation = cityState;
+          rec.sourceFiles.add(fileName);
+          applied++;
+        }
+      });
+      return applied;
+    }
+
+    function cooltraxCityState(address, fallbackState) {
+      const parts = clean(address).split(',').map(clean).filter(Boolean);
+      if (parts.length >= 3) return `${upper(parts[parts.length - 3])}, ${upper(parts[parts.length - 2]).slice(0,2)}`;
+      if (parts.length >= 2) return `${upper(parts[parts.length - 2])}, ${upper(parts[parts.length - 1]).slice(0,2)}`;
+      return fallbackState ? `${upper(parts[0] || '')}, ${upper(fallbackState).slice(0,2)}` : '';
+    }
+
+    function nltForStop(rec, stop) {
+      const corp = stop.corp || extractCorp(stop.company);
+      const whse = extractWarehouse(rec.commodity);
+      const time = corp && whse && state.nltLookup.get(corp)?.[whse];
+      if (!time) return { corp, whse, time: '', deadline: null };
+      const base = parseDate(stop.appointment) || parseDate(rec.deliveryStart) || parseDate(rec.pickupStart);
+      if (!base) return { corp, whse, time, deadline: null };
+      const [hh, mm] = time.split(':').map(Number);
+      const deadline = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hh, mm);
+      if (parseDate(rec.pickupStart) && deadline < parseDate(rec.pickupStart)) deadline.setDate(deadline.getDate() + 1);
+      return { corp, whse, time, deadline };
+    }
+
+    function enrichedStores() {
+      return [...state.storeShipments.values()].map(rec => {
+        const departed = rec.gateOut || rec.stops.find(s => /PICK/.test(s.type))?.departure || '';
+        const departureDelay = minutesBetween(rec.pickupStart, departed);
+        const storeStops = rec.stops.filter(s => !/PICK/.test(s.type));
+        const nltRows = storeStops.map(stop => {
+          const nlt = nltForStop(rec, stop);
+          const arrival = parseDate(stop.arrival || stop.carrierEta);
+          const lateBy = nlt.deadline && arrival ? Math.max(0, Math.round((arrival - nlt.deadline) / 60000)) : null;
+          return { rec, stop, ...nlt, arrival, lateBy };
+        });
+        const nltKnown = nltRows.filter(r => r.time).length;
+        const nltMisses = nltRows.filter(r => r.lateBy > 0);
+        return {
+          ...rec,
+          departed,
+          departureDelay,
+          storeStopCount: storeStops.length || Number(clean(rec.stopsPlanned)) || 0,
+          nltKnown,
+          nltMisses,
+          completed: !!rec.completedAt || /DELIVERED|COMPLETE/.test(upper(rec.status))
+        };
+      });
+    }
+
+    function enrichedBackhauls() {
+      return [...state.backhauls.values()].map(rec => {
+        const pickupActual = rec.stops.find(s => /PICK/.test(s.type))?.departure || '';
+        const deliveryActual = [...rec.stops].reverse().find(s => /DELIVERY/.test(s.type))?.arrival || '';
+        const pickupDelay = minutesBetween(rec.pickupStart, pickupActual);
+        const deliveryDelay = minutesBetween(rec.deliveryStart, deliveryActual);
+        return {
+          ...rec,
+          pickupActual,
+          deliveryActual,
+          pickupDelay,
+          deliveryDelay,
+          completed: /DELIVERED|COMPLETE|COMPLETED/.test(upper(rec.status)) || !!deliveryActual
+        };
+      });
+    }
+
+    function filteredStores() {
+      return enrichedStores().filter(filterRecord);
+    }
+
+    function filteredBackhauls() {
+      return enrichedBackhauls().filter(filterRecord);
+    }
+
+    function filterRecord(rec) {
+      const from = el('fromDate').value;
+      const to = el('toDate').value;
+      const commodity = el('commodityFilter').value;
+      const type = el('typeFilter').value;
+      const status = el('statusFilter').value;
+      const search = upper(el('searchBox').value);
+      const date = parseDate(rec.pickupStart);
+      if (from && (!date || dateOnlyKey(date) < from)) return false;
+      if (to && (!date || dateOnlyKey(date) > to)) return false;
+      if (type && rec.type !== type) return false;
+      if (commodity && extractWarehouse(rec.commodity) !== commodity) return false;
+      if (status === 'completed' && !rec.completed) return false;
+      if (status === 'active' && rec.completed) return false;
+      if (status === 'late' && !((rec.departureDelay || rec.pickupDelay || rec.deliveryDelay || 0) > 0 || rec.nltMisses?.length)) return false;
+      if (status === 'missing' && !missingFields(rec).length) return false;
+      if (search) {
+        const hay = upper(JSON.stringify(rec));
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    }
+
+    function missingFields(rec) {
+      const fields = rec.type === 'store'
+        ? [['Pick Up Start', rec.pickupStart], ['Gate Out', rec.gateOut || rec.departed], ['Commodity', rec.commodity], ['Trailer', rec.trailer], ['Driver', rec.driver], ['Truck', rec.truck]]
+        : [['Pickup Appt', rec.pickupStart], ['Delivery Appt', rec.deliveryStart], ['Status', rec.status], ['Equipment', rec.assignedEquipment]];
+      return fields.filter(([, value]) => isBlank(value)).map(([name]) => name);
+    }
+
+    function refresh() {
+      updateFilters();
+      renderMetrics();
+      renderCharts();
+      renderTable();
+      el('importStatus').innerHTML = `${state.files.length} file(s) loaded. ${state.storeShipments.size} store shipment(s), ${state.backhauls.size} backhaul(s), ${countNltRows()} NLT key row(s).`;
+    }
+
+    function countNltRows() {
+      let total = 0;
+      for (const row of state.nltLookup.values()) total += Object.keys(row).length;
+      return total;
+    }
+
+    function updateFilters() {
+      const select = el('commodityFilter');
+      const current = select.value;
+      const values = [...new Set(enrichedStores().map(r => extractWarehouse(r.commodity)).filter(Boolean))].sort();
+      select.innerHTML = '<option value="">All commodities</option>' + values.map(v => `<option value="${v}">${v}</option>`).join('');
+      select.value = values.includes(current) ? current : '';
+    }
+
+    function renderMetrics() {
+      const stores = filteredStores();
+      const backs = filteredBackhauls();
+      const departed = stores.filter(r => parseDate(r.departed));
+      const onTime = departed.filter(r => (r.departureDelay ?? 999999) <= 0).length;
+      const lateDepartures = departed.filter(r => (r.departureDelay ?? 0) > 0);
+      const nltStops = stores.flatMap(r => r.nltMisses.concat(r.nltKnown ? [] : []));
+      const allKnownNltStops = stores.flatMap(r => r.stops.filter(s => !/PICK/.test(s.type)).map(s => ({ r, s, n: nltForStop(r, s) }))).filter(x => x.n.time);
+      const nltCompliant = allKnownNltStops.filter(x => {
+        const arr = parseDate(x.s.arrival || x.s.carrierEta);
+        return arr && x.n.deadline && arr <= x.n.deadline;
+      }).length;
+      const etaDiffs = stores.flatMap(r => r.stops.map(s => {
+        const eta = parseDate(s.carrierEta), arr = parseDate(s.arrival);
+        return eta && arr ? Math.abs(Math.round((arr - eta) / 60000)) : null;
+      })).filter(v => v !== null);
+      const cards = [
+        ['Released Store Loads', stores.length, `${stores.filter(r => r.completed).length} completed`, 'blue'],
+        ['Completion Rate', pct(stores.filter(r => r.completed).length, stores.length), 'completed / released', stores.length ? 'good' : ''],
+        ['On-Time Departure', pct(onTime, departed.length), `${lateDepartures.length} late departure(s)`, onTime === departed.length && departed.length ? 'good' : 'warn'],
+        ['Avg Departure Delay', duration(avg(lateDepartures.map(r => r.departureDelay))), 'late departures only', lateDepartures.length ? 'bad' : 'good'],
+        ['NLT Compliance', pct(nltCompliant, allKnownNltStops.length), `${nltStops.length} NLT miss(es)`, nltStops.length ? 'bad' : 'good'],
+        ['Avg ETA Accuracy', duration(avg(etaDiffs)), `${etaDiffs.length} stop(s) measured`, 'blue'],
+        ['Backhaul Loads', backs.length, `${backs.filter(r => r.completed).length} completed`, 'blue'],
+        ['Data Gaps', stores.concat(backs).filter(r => missingFields(r).length).length, 'loads missing key fields', 'warn']
+      ];
+      el('metrics').innerHTML = cards.map(([label, value, note, kind]) => `<div class="metric ${kind || ''}"><div class="label">${label}</div><div class="value">${value || '0'}</div><div class="note">${note || ''}</div></div>`).join('');
+    }
+
+    function pct(num, den) {
+      if (!den) return '0%';
+      return `${Math.round((num / den) * 100)}%`;
+    }
+
+    function avg(values) {
+      const nums = values.filter(v => Number.isFinite(v));
+      return nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : 0;
+    }
+
+    function renderCharts() {
+      const stores = filteredStores();
+      renderBarChart('statusChart', group(stores, r => r.currentState || r.status || 'UNKNOWN'), 'blue');
+      renderBarChart('commodityChart', group(stores, r => extractWarehouse(r.commodity) || 'UNKNOWN'), 'green');
+      renderBarChart('delayChart', group(stores.filter(r => parseDate(r.departed)), r => delayBucket(r.departureDelay)), 'yellow');
+      const misses = stores.flatMap(r => r.nltMisses.map(m => ({ commodity: extractWarehouse(r.commodity) || 'UNKNOWN' })));
+      renderBarChart('nltChart', group(misses, r => r.commodity), 'bad');
+    }
+
+    function group(rows, fn) {
+      const out = {};
+      rows.forEach(row => { const key = fn(row); out[key] = (out[key] || 0) + 1; });
+      return out;
+    }
+
+    function delayBucket(minutes) {
+      if (minutes === null || minutes === undefined) return 'No actual';
+      if (minutes <= 0) return 'On time';
+      if (minutes <= 30) return '1-30 min';
+      if (minutes <= 60) return '31-60 min';
+      if (minutes <= 120) return '1-2 hr';
+      return 'Over 2 hr';
+    }
+
+    function renderBarChart(id, data, kind) {
+      const entries = Object.entries(data).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const max = Math.max(1, ...entries.map(([, v]) => v));
+      el(id).innerHTML = entries.length ? entries.map(([k, v]) => `
+        <div class="bar-row">
+          <div title="${escapeHtml(k)}">${escapeHtml(k).slice(0, 18)}</div>
+          <div class="bar-track"><div class="bar ${kind}" style="width:${Math.max(4, v / max * 100)}%"></div></div>
+          <div>${v}</div>
+        </div>`).join('') : '<div class="small">No data yet.</div>';
+    }
+
+    function renderTable() {
+      const tab = state.activeTab;
+      let columns, rows, title;
+      if (tab === 'nlt') {
+        title = 'NLT Misses';
+        rows = filteredStores().flatMap(r => r.nltMisses.map(m => ({ ...m, cs: r.cs, commodity: extractWarehouse(r.commodity) })));
+        columns = [
+          ['cs','CS#'], ['commodity','Commodity'], ['stop.company','Stop'], ['time','NLT'],
+          ['arrival','Arrival'], ['lateBy','Late By'], ['corp','Corp#'], ['whse','WSHE#']
+        ];
+      } else if (tab === 'backhauls') {
+        title = 'Backhauls';
+        rows = filteredBackhauls();
+        columns = [
+          ['cs','Shipment'], ['status','Status'], ['assignedEquipment','Equipment'], ['pickupStart','Pickup Appt'],
+          ['pickupActual','Pickup Actual'], ['pickupDelay','Pickup Delay'], ['deliveryStart','Delivery Appt'],
+          ['deliveryActual','Delivery Actual'], ['deliveryDelay','Delivery Delay'], ['origin','Origin'], ['destination','Destination']
+        ];
+      } else if (tab === 'quality') {
+        title = 'Data Quality';
+        rows = filteredStores().concat(filteredBackhauls()).filter(r => missingFields(r).length).map(r => ({ ...r, missing: missingFields(r).join(', ') }));
+        columns = [['cs','Shipment'], ['type','Type'], ['commodity','Commodity'], ['status','Status'], ['missing','Missing Fields'], ['sourceFiles','Sources']];
+      } else if (tab === 'files') {
+        title = 'Files Loaded';
+        rows = state.files;
+        columns = [['name','File'], ['type','Detected Type'], ['rows','Rows'], ['applied','Rows Applied'], ['error','Error']];
+      } else {
+        title = 'Store Shipments';
+        rows = filteredStores();
+        columns = [
+          ['cs','CS#'], ['commodity','Commodity'], ['pickupStart','Pick Up Start'], ['departed','Departure'],
+          ['departureDelay','Late Departure'], ['currentState','Current State'], ['status','Status'], ['trailer','Trailer #'],
+          ['truck','Truck #'], ['driver','Driver'], ['storeStopCount','Stops'], ['nltKnown','NLT Stops'], ['nltMisses','NLT Misses'],
+          ['lastLocation','Last Location'], ['sourceFiles','Sources']
+        ];
+      }
+      el('tableTitle').textContent = title;
+      rows = sortRows(rows, state.sort.key, state.sort.dir);
+      const thead = `<thead><tr>${columns.map(([key, label]) => `<th data-key="${key}">${label}${state.sort.key === key ? (state.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>`;
+      const tbody = `<tbody>${rows.map(row => `<tr>${columns.map(([key]) => `<td>${formatCell(row, key)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      el('dataTable').innerHTML = thead + tbody;
+      el('dataTable').querySelectorAll('th').forEach(th => th.addEventListener('click', () => {
+        const key = th.dataset.key;
+        state.sort.dir = state.sort.key === key ? -state.sort.dir : 1;
+        state.sort.key = key;
+        renderTable();
+      }));
+    }
+
+    function valueAt(row, key) {
+      return key.split('.').reduce((obj, part) => obj?.[part], row);
+    }
+
+    function formatCell(row, key) {
+      const value = valueAt(row, key);
+      if (key === 'sourceFiles') return [...(value || [])].map(v => escapeHtml(v)).join('<br>');
+      if (key === 'nltMisses') return value?.length ? badge(String(value.length), 'red') : badge('0', 'green');
+      if (key.includes('Delay') || key === 'lateBy' || key === 'departureDelay') return value > 0 ? badge(duration(value), 'red') : (value <= 0 ? badge('On time', 'green') : '');
+      if (key.includes('Start') || key.includes('Actual') || key === 'departed' || key === 'arrival') return fmtDateTime(value) || escapeHtml(value);
+      if (key === 'currentState' || key === 'status') return badge(value || 'UNKNOWN', statusKind(value));
+      return escapeHtml(Array.isArray(value) ? value.length : value);
+    }
+
+    function statusKind(value) {
+      const text = upper(value);
+      if (/DELIVER|COMPLETE/.test(text)) return 'green';
+      if (/DEPART|TRANSIT/.test(text)) return 'blue';
+      if (/READY|SCHEDULE|ACCEPT|TENDER/.test(text)) return 'yellow';
+      if (/LATE|CANCEL|ERROR/.test(text)) return 'red';
+      return 'gray';
+    }
+
+    function sortRows(rows, key, dir) {
+      if (!key) return rows;
+      return [...rows].sort((a, b) => {
+        const av = valueAt(a, key), bv = valueAt(b, key);
+        const ad = parseDate(av), bd = parseDate(bv);
+        if (ad && bd) return (ad - bd) * dir;
+        const an = Number(av), bn = Number(bv);
+        if (Number.isFinite(an) && Number.isFinite(bn)) return (an - bn) * dir;
+        return clean(av).localeCompare(clean(bv), undefined, { numeric: true }) * dir;
+      });
+    }
+
+    function exportCsv(rows, columns, filename) {
+      const csv = [columns.map(([, label]) => label), ...rows.map(row => columns.map(([key]) => clean(valueAt(row, key))))].map(cols => cols.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function exportCurrentTable() {
+      const headers = [...el('dataTable').querySelectorAll('th')].map(th => th.textContent.replace(/[▲▼]/g,'').trim());
+      const rows = [...el('dataTable').querySelectorAll('tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim()));
+      const csv = [headers, ...rows].map(cols => cols.map(v => `"${v.replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `nfi-${state.activeTab}-dashboard.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function exportSummary() {
+      const rows = [...el('metrics').querySelectorAll('.metric')].map(card => [
+        card.querySelector('.label').textContent,
+        card.querySelector('.value').textContent,
+        card.querySelector('.note').textContent
+      ]);
+      const csv = [['KPI','Value','Note'], ...rows].map(cols => cols.map(v => `"${v.replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'nfi-kpi-summary.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function resetData() {
+      state.files = [];
+      state.storeShipments.clear();
+      state.backhauls.clear();
+      state.nltLookup.clear();
+      state.sort = { key: '', dir: 1 };
+      refresh();
+    }
+
+    function init() {
+      el('chooseFiles').onclick = () => el('fileInput').click();
+      el('chooseFolder').onclick = () => el('folderInput').click();
+      el('fileInput').onchange = e => importFiles(e.target.files);
+      el('folderInput').onchange = e => importFiles(e.target.files);
+      el('clearBtn').onclick = resetData;
+      el('exportTableBtn').onclick = exportCurrentTable;
+      el('exportSummaryBtn').onclick = exportSummary;
+      ['fromDate','toDate','commodityFilter','typeFilter','statusFilter','searchBox'].forEach(id => el(id).addEventListener('input', refresh));
+      document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.activeTab = btn.dataset.tab;
+        state.sort = { key: '', dir: 1 };
+        renderTable();
+      }));
+      const dz = el('dropZone');
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault(); dz.classList.remove('drag');
+        importFiles(e.dataTransfer.files);
+      });
+      refresh();
+    }
+
+    init();
+  </script>
+</body>
+</html>
